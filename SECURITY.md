@@ -1,5 +1,45 @@
 # Dependency security maintenance
 
+## Dependency security updates (2026-12-12)
+
+The project review on **2026-12-12** updated the shipped desktop runtime and all
+dependencies with open npm advisories. `npm audit` reported 26 affected package
+entries before the change (1 critical, 3 high, 1 moderate, 21 low, including
+parent packages) and none afterwards.
+
+| Component | Dependency path and remedy | Advisories |
+| --- | --- | --- |
+| Electron | Shipped desktop runtime: 44.11.5 → 44.12.2, retaining the supported major line. Bundles Node.js 24.23.0 and includes backported ANGLE, Chromium, Dawn, ICU, LevelDB, libvpx, Skia and V8 fixes. | [v44.12.0](https://github.com/electron/electron/releases/tag/v44.12.0)–[v44.12.2](https://github.com/electron/electron/releases/tag/v44.12.2) |
+| DOMPurify | jsPDF's optional runtime dependency: override 3.4.18 → 3.5.1. | [GHSA-hrxw-jjj6-2g2j](https://github.com/advisories/GHSA-hrxw-jjj6-2g2j) |
+| cross-spawn | Development tooling (`cross-env`, `eslint`, `electron-builder`): lockfile 7.0.6 → 7.1.2 within the declared ranges; no override needed. | [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), [GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh), [GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f) |
+| tar, node-gyp | Packaging tooling (`app-builder-lib`, `node-gyp`): overrides `tar` 7.5.22 → 8.1.7 and `node-gyp` 12.4.0 → 13.2.0. See the compatibility note below. | 23 advisories, for example [GHSA-7c32-79xj-j3jp](https://github.com/advisories/GHSA-7c32-79xj-j3jp) (fixed in 8.0.2) and [GHSA-ph3c-p786-j4rp](https://github.com/advisories/GHSA-ph3c-p786-j4rp) |
+| terser | Build dependency of Vite and the PWA plugin: lockfile 5.51.2 → 5.51.4. | [GHSA-6jpm-p5cq-9q44](https://github.com/advisories/GHSA-6jpm-p5cq-9q44) |
+| minimatch | Build and lint dependency: override 11.0.9 → 11.0.12. | [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) |
+
+### Compatibility of the tar 8 override
+
+Most `tar` advisories have no fix on the 7.x line, while `electron-builder`
+26.18 still declares `tar` ^7.5.7. `tar` 8 removes callbacks, Node.js streams and
+the `sync` option. `app-builder-lib` only uses the promise forms of
+`extract({ file, cwd, strip })` and `create({ file, … })`, which remain
+available. `node-gyp` 12 pipes its header download into `tar.extract()` and fails
+with `tar` 8, so `node-gyp` is overridden to 13.2.0, which supports `tar` ^8.0.2.
+The two overrides must be changed together. The `undici@^6` override was removed
+because `node-gyp` 12 was its only consumer.
+
+The following checks were run for this combination:
+
+- AppImage build with empty Electron and electron-builder caches, so that the
+  downloaded tool archives were extracted with `tar` 8, and a startup check of
+  the result.
+- A `tar.gz` target build, which covers `tar.create()`.
+- A native Node-API addon rebuilt with `@electron/rebuild` for Electron 44.12.2,
+  including a fresh header download, and loaded in Electron. Layox itself has no
+  native modules.
+
+Remove both overrides once `electron-builder` and `@electron/rebuild` depend on
+fixed versions themselves.
+
 ## Runtime and dependency security updates (2026-11-20)
 
 The project health review on **2026-11-20** added the following runtime and
